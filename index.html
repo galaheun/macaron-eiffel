@@ -9,7 +9,7 @@
 <meta property="og:title" content="마카롱 타워 챌린지">
 <meta property="og:description" content="파크 하얏트 부산과 피에르 에르메의 크리스마스 윈터 라운지 이벤트">
 <meta property="og:url" content="https://macaron-eiffel.vercel.app/">
-<meta property="og:image" content="https://macaron-eiffel.vercel.app/og.png?v=202612142334">
+<meta property="og:image" content="https://macaron-eiffel.vercel.app/og.png?v=202612142344">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -1526,13 +1526,10 @@ function sliderRange(){ return clamp(W / 2 / ppm - MAC_W * 0.75, MAC_W * 1.15, M
    the wind starts at 60 m, blows harder and turns more often, and the tower sways more. The first 50 m stay as gentle as before. */
 const HARD = { v0: 1.9, v1: 0.024, v2: 0.00027, pulse: 0.3, pulseFrom: 34, pulseFull: 96, windFrom: 60, wind0: 0.8, windTop: 10, gust: 0.45, sway: 0.2, swayFrom: 120,
   shakeFrom: 22, shakeFull: 40, grip: 0.07, kick: 0.22, rock: 0.4 };
-// the gentle days: the tongs barely speed up and the wind stays light, so most people get to the top with three chances (tests/balance_sim.py --easy)
-const EASY_HARD = Object.assign({}, HARD, { v1: 0.005, v2: 0, pulse: 0.05, windTop: 3 });
-function hard(){ return S.easy ? EASY_HARD : HARD; }
 const KICK_W = 6.5, KICK_Z = 0.12;   // the landing jolt is a damped spring: how fast it swings, how quickly it dies down
-function speedFor(n){ const k = Math.min(n, S.endless ? GOAL_N * 1.1 : GOAL_N); return MAC_W * (HARD.v0 + k * hard().v1 + k * k * hard().v2); }
-function pulseFor(n){ return hard().pulse * smooth(HARD.pulseFrom, HARD.pulseFull, n); }
-function windMax(h){ return h < HARD.windFrom ? 0 : Math.min(S.endless ? hard().windTop + 2 : hard().windTop, HARD.wind0 + (h - HARD.windFrom) / (330 - HARD.windFrom) * (hard().windTop - HARD.wind0)); }
+function speedFor(n){ const k = Math.min(n, S.endless ? GOAL_N * 1.1 : GOAL_N); return MAC_W * (HARD.v0 + k * HARD.v1 + k * k * HARD.v2); }
+function pulseFor(n){ return HARD.pulse * smooth(HARD.pulseFrom, HARD.pulseFull, n); }
+function windMax(h){ return h < HARD.windFrom ? 0 : Math.min(S.endless ? HARD.windTop + 2 : HARD.windTop, HARD.wind0 + (h - HARD.windFrom) / (330 - HARD.windFrom) * (HARD.windTop - HARD.wind0)); }
 function gustFor(h){ return smooth(HARD.windFrom, 330, h); }
 function pickFlavor(){ let c; do { c = PICKS[(Math.random() * PICKS.length) | 0]; } while (c === S.lastFlavor); S.lastFlavor = c; return c; }
 function spawn(){
