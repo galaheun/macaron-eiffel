@@ -9,7 +9,7 @@
 <meta property="og:title" content="마카롱 타워 챌린지">
 <meta property="og:description" content="파크 하얏트 부산과 피에르 에르메의 크리스마스 윈터 라운지 이벤트">
 <meta property="og:url" content="https://macaron-eiffel.vercel.app/">
-<meta property="og:image" content="https://macaron-eiffel.vercel.app/og.png?v=202612142344">
+<meta property="og:image" content="https://macaron-eiffel.vercel.app/og.png?v=202612150024">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -2983,5 +2983,61 @@ hot && typeof hot.ready === 'function' ? hot.ready(boot) : boot((hot && hot.data
 })();
 </script>
 
+<style>
+.nt-card{padding:30px 24px 24px}
+.nt-card h2{margin:12px 0 4px}
+.nt-date{margin:0;font-family:var(--f-lux);font-weight:600;font-size:15px;color:var(--c-red)}
+.nt-lede{margin:14px auto 0;font-size:14px;line-height:1.65;color:var(--lux-mute);text-wrap:balance}
+.nt-list{margin:18px 0 0;border-top:1px solid var(--hair);text-align:left}
+.nt-list div{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--hair)}
+.nt-list dt{font-size:13px;line-height:1.55;color:var(--lux-mute)}
+.nt-list dd{margin:0;font-size:14px;line-height:1.55;text-wrap:pretty}
+.nt-pz{margin:14px 0 16px;padding:14px 16px;background:var(--c-pink);text-align:left}
+.nt-pz h3{margin:0 0 6px;font-family:var(--f-lux);font-size:14px;font-weight:600}
+.nt-pz ul{margin:0;padding:0 0 0 15px}
+.nt-pz li{margin:5px 0 0;font-size:13.5px;line-height:1.55;text-wrap:pretty}
+.nt-end{margin:0 0 18px;font-size:14px;line-height:1.7;color:var(--lux-mute)}
+</style>
+<section class="overlay sheet" id="pNotice" role="dialog" aria-modal="true" aria-labelledby="ntTitle" data-until="2026-12-20" style="z-index:8" hidden>
+  <div class="lux-card nt-card">
+    <p class="lux-mark">Notice</p>
+    <h2 id="ntTitle">한시 운영 안내</h2>
+    <p class="nt-date">12월 14일(월) ~ 12월 20일(일)</p>
+    <p class="nt-lede">더 많은 분께 경품 참여의 기회를 드리고자<br>현장의 의견을 반영하여 한시적으로 운영합니다.</p>
+    <dl class="nt-list">
+      <div><dt>진행 방식</dt><dd>기회 3번은 그대로, 탑은 무너지지 않음<br>끝에 걸치거나 빗나간 마카롱만 떨어짐</dd></div>
+      <div><dt>응모 대상</dt><dd>330m 달성 후 응모하신 분</dd></div>
+      <div><dt>기존 응모</dt><dd>기존 기록과 응모 내역은 그대로 유지</dd></div>
+    </dl>
+    <div class="nt-pz">
+      <h3>한시 운영 기간의 기록과 경품</h3>
+      <ul>
+        <li>기존 참가자의 기록을 보호하기 위해 이 기간에는 330m를 초과해 기록되지 않습니다.</li>
+        <li>330m를 달성하고 응모하시면 경품 추첨 대상이 됩니다.</li>
+        <li>12월 21일(월)부터 다시 참여하여 330m를 넘는 기록에 도전하실 수 있습니다.</li>
+      </ul>
+    </div>
+    <p class="nt-end">마카롱 타워 챌린지에 참여해 주셔서 감사합니다.<br>한 층 한 층 쌓아 올린 마음만큼<br>크리스마스의 행복이 여러분께 닿기를 바랍니다.</p>
+    <div class="lux-actions"><button class="btn-lux" id="btnNotice" type="button">확인했어요</button></div>
+  </div>
+</section>
+<script>
+/* 한시 운영 공지: 접속 인트로가 닫히면 한 번 뜬다. "확인했어요"를 누르면 이 기기에서는 다시 안 뜨고, data-until 밤(한국 시간)이 지나면 아무에게도 안 뜬다 */
+(() => {
+  const box = document.getElementById('pNotice'), until = box.dataset.until, KEY = 'macaron-eiffel:notice';
+  let seen = ''; try { seen = localStorage.getItem(KEY) || ''; } catch (e) {}
+  if (seen === until || !(Date.now() <= Date.parse(until + 'T23:59:59+09:00'))) return;
+  const btn = document.getElementById('btnNotice');
+  const close = () => { box.hidden = true; try { localStorage.setItem(KEY, until); } catch (e) {} removeEventListener('keydown', key, true); };
+  // 공지가 떠 있는 동안 스페이스나 엔터가 뒤의 게임을 시작하지 않게 한다
+  const key = e => { if (['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(e.code)){ e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) close(); } };
+  const open = () => { box.hidden = false; box.scrollTop = 0; addEventListener('keydown', key, true); try { btn.focus({ preventScroll: true }); } catch (e) {} };
+  btn.addEventListener('click', close);
+  const sp = document.getElementById('pSplash');
+  if (!sp) return open();
+  const ob = new MutationObserver(() => { if (!document.getElementById('pSplash')){ ob.disconnect(); open(); } });
+  ob.observe(sp.parentNode, { childList: true });
+})();
+</script>
 </body>
 </html>
