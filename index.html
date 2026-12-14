@@ -9,7 +9,7 @@
 <meta property="og:title" content="마카롱 타워 챌린지">
 <meta property="og:description" content="파크 하얏트 부산과 피에르 에르메의 크리스마스 윈터 라운지 이벤트">
 <meta property="og:url" content="https://macaron-eiffel.vercel.app/">
-<meta property="og:image" content="https://macaron-eiffel.vercel.app/og.png?v=202611260951">
+<meta property="og:image" content="https://macaron-eiffel.vercel.app/og.png?v=202612141543">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -1499,6 +1499,29 @@ function shaky(i){ return 0.18 + 0.82 * smooth(HARD.shakeFrom, HARD.shakeFull, i
 function gripCut(i){ return MAC_W * HARD.grip * smooth(HARD.shakeFrom, GOAL_N, i); }
 function jolt(side, o, n){ S.kv += side * MAC_W * (0.02 + HARD.kick * o) * shaky(n) * KICK_W * (REDUCED ? 0.4 : 1); }
 
+/* ---------- the no-drop days: until EASY.until (a date in Korea, that whole day included) every macaron stays on the tower ----------
+   Off in this file; publish_web.py fills EASY_SET from easy-config.json. A run keeps the rule it started with (S.easy).
+   A macaron let go off target curves in and lands partly on the one below, so nothing falls and no chance is lost. The run ends at 330 m:
+   stacking on past the top without any risk would push aside the records made under the normal rules. */
+const EASY_SET = {"until": "2026-12-20"};
+const EASY = Object.assign({ until: '' }, EASY_SET);
+const EASY_DX = 0.28 * MAC_W, EASY_X = 0.3 * MAC_W, FALL_T = Math.sqrt(2 * DROP_GAP / G);
+function easyOn(){ const end = EASY.until ? Date.parse(EASY.until + 'T23:59:59+09:00') : NaN; return isFinite(end) && Date.now() <= end; }
+function easyDay(){ const [y, m, d] = EASY.until.split('-').map(Number); return `${m}월 ${d}일(${'일월화수목금토'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`; }
+// where a macaron heading for x ends up: never far from the one below, and the tower never strays far from its foot
+function easyX(x, n){ const s = n ? S.stack[n - 1].x : 0, w = wob(n * MAC_H - MAC_H / 2); return clamp(s + clamp(x - w - s, -EASY_DX, EASY_DX), -EASY_X, EASY_X) + w; }
+function easyIntro(){
+  if (!easyOn()) return;
+  const p = $('pStart');
+  p.querySelector('.intro-sub').textContent = `${easyDay()}까지는 마카롱이 떨어지지 않아요. 100개를 쌓으면 에펠탑 꼭대기예요.`;
+  const f = p.querySelector('.facts div:last-child');
+  f.querySelector('dt').textContent = '떨어지는 마카롱'; f.querySelector('dd').textContent = '0';
+  p.querySelector('.intro-hint').textContent = '탭하거나 스페이스바를 누르면 마카롱이 쌓여요';
+  p.querySelector('.howto ul').innerHTML = `<li><b>누르면 쌓여요</b>${easyDay()}까지는 비켜 놓아도 마카롱이 떨어지지 않아요. 기회도 줄지 않아요.</li>`
+    + '<li><b>100개면 꼭대기</b>하나에 3.3m예요. 100개를 쌓으면 330m 에펠탑 꼭대기에 닿아요.</li>'
+    + '<li><b>정중앙에 놓기</b>딱 맞으면 PERFECT예요. 산타의 자루에서 선물이 나와요.</li>';
+}
+
 /* ---------- game flow ---------- */
 function setMode(m){ S.mode = m; document.body.dataset.mode = m; }
 function sliderRange(){ return clamp(W / 2 / ppm - MAC_W * 0.75, MAC_W * 1.15, MAC_W * 2.6); }
@@ -1530,14 +1553,18 @@ function newGame(again){
     setTimeout(() => { intro.hidden = true; intro.classList.remove('leaving'); }, REDUCED ? 0 : 560);
   }
   PANELS.forEach(id => { if (id !== 'pStart') $(id).hidden = true; });
-  resetRun(); setMode('play'); buildRail(); spawn();
+  resetRun(); S.easy = easyOn();
+  hud.livesBox.style.display = S.easy ? 'none' : '';
+  setMode('play'); buildRail(); spawn();
+  if (S.easy && !again) toast(`${easyDay()}까지`, '떨어지지 않아요', '100개를 쌓으면 꼭대기예요');
   runBegin(again === true);
 }
 function drop(){
   const c = S.cur;
-  if (S.mode !== 'play' || !c || c.state !== 'hold' || S.t - c.born < 0.12) return;
+  if (S.mode !== 'play' || !c || c.state !== 'hold' || S.t - c.born < (S.easy ? 0.3 : 0.12)) return;   // without falls anyone can tap as fast as they like: keep a run as long as a human one
   RUN.taps++;
   c.state = 'fall'; c.vy = 0; c.vx = S.wind;
+  if (S.easy){ const want = c.x + S.wind * FALL_T, to = easyX(want, S.stack.length); if (to !== want) c.vx = (to - c.x) / FALL_T; }
   S.ghost = { x: c.x, y: c.y, t0: S.t };
   sfx.drop();
 }
@@ -1545,9 +1572,10 @@ function land(){
   const cur = S.cur, n = S.stack.length, topY = n * MAC_H;
   const supX = n ? S.stack[n - 1].x + wob(topY - MAC_H / 2) : 0;
   const supHalf = n ? MAC_W / 2 : PLATE_W / 2;
+  if (S.easy) cur.x = easyX(cur.x, n);   // it was steered here on the way down; the tower may have swayed a little since
   const dx = cur.x - supX, side = Math.sign(dx) || 1;
   S.cur = null;
-  if (Math.abs(dx) >= supHalf + MAC_W / 2 - 0.15){
+  if (!S.easy && Math.abs(dx) >= supHalf + MAC_W / 2 - 0.15){
     S.groups.push({ items: [{ x: cur.x, y: topY, c: cur.c }], px: cur.x, py: topY, ang: 0, av: side * 1.4, alpha: 0, phase: 'free', vx: cur.vx + side * 0.6, vy: cur.vy, ox: 0, oy: 0 });
     floatText(cur.x, topY + MAC_H * 1.2, '앗!', '', 'rose');
     miss('pass', 1); return;
@@ -1556,13 +1584,13 @@ function land(){
   const m = { x: perfect ? (n ? S.stack[n - 1].x : 0) : cur.x - wob(topY + MAC_H / 2), c: cur.c, land: S.t };
   S.stack.push(m);
   const a = analyze(S.stack);
-  if (a.fail >= 0){
+  if (a.fail >= 0 && !S.easy){
     const cnt = S.stack.length - a.fail;
     toppleFrom(a.fail);
     if (cnt === 1) floatText(m.x, topY + MAC_H * 1.2, '앗!', '', 'rose');
     miss(cnt > 1 ? 'topple' : 'edge', cnt); return;
   }
-  S.inst = a.inst;
+  S.inst = S.easy ? Math.min(0.4, a.inst) : a.inst;
   if (!perfect && n) jolt(side, Math.min(0.5, Math.abs(dx) / MAC_W), n);
   success(perfect, m, a);
 }
@@ -1583,14 +1611,14 @@ function success(perfect, m, a){
     S.combo++; S.perfects++; S.maxCombo = Math.max(S.maxCombo, S.combo);
     sfx.perfect(S.combo); sparkle(m.x, y + MAC_H * 0.5);
     floatText(m.x, y + MAC_H * 1.5, 'PERFECT', S.combo > 1 ? '×' + S.combo : '', 'gold');
-    if (S.combo % 5 === 0 && S.lives < 3){
+    if (S.combo % 5 === 0 && S.lives < 3 && !S.easy){
       S.lives++; sfx.heart();
       floatText(m.x, y + MAC_H * 2.8, '기회 +1', '', 'rose');
     }
     vibrate([12, 30, 12]);
   } else {
     S.combo = 0; sfx.land(n);
-    if (a.inst > 0.8) floatText(m.x, y + MAC_H * 1.4, '아슬아슬!', '', 'rose');
+    if (a.inst > 0.8 && !S.easy) floatText(m.x, y + MAC_H * 1.4, '아슬아슬!', '', 'rose');
     vibrate(10);
   }
   crumbs(m.x, y, FLAVORS[m.c], perfect ? 4 : 9);
@@ -1599,7 +1627,7 @@ function success(perfect, m, a){
   if (h > S.peak){ S.peak = h; S.peakN = n; }
   checkMilestones(h);
   if (!S.endless && n >= GOAL_N){ win(); return; }
-  S.nextAt = S.t + (perfect ? 0.28 : 0.36);
+  S.nextAt = S.t + (S.easy ? 0.45 : perfect ? 0.28 : 0.36);
 }
 function miss(kind, count){
   S.lives--; S.combo = 0; RUN.misses++;
@@ -1628,7 +1656,9 @@ function win(){
   runFinish();
   saveBest(S.peak);
   $('wCombo').textContent = S.maxCombo;
-  $('wLives').textContent = S.lives;
+  $('wLives').previousElementSibling.textContent = S.easy ? 'PERFECT' : '남은 기회';
+  $('wLives').textContent = S.easy ? S.perfects : S.lives;
+  $('btnMore').hidden = !!S.easy;
   const sec = Math.round(S.playTime);
   $('wTime').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   setTimeout(() => { if (S.mode === 'win') showPanel('pWin'); }, 1800);
@@ -1691,7 +1721,7 @@ function pause(){
   if (S.mode !== 'play') return;
   setMode('paused');
   $('pH').textContent = fmt(heightOf(S.stack.length));
-  $('pauseInfo').textContent = `남은 기회 ${S.lives}번. 마카롱은 그대로 기다리고 있어요.`;
+  $('pauseInfo').textContent = S.easy ? `꼭대기까지 ${GOAL_N - S.stack.length}개 남았어요. 마카롱은 그대로 기다리고 있어요.` : `남은 기회 ${S.lives}번. 마카롱은 그대로 기다리고 있어요.`;
   showPanel('pPause');
 }
 function resume(){
@@ -2922,6 +2952,7 @@ function boot(data){
   if (best > 0){ $('startBest').hidden = false; $('startBestN').textContent = fmt(best) + 'm'; document.querySelector('.intro-hint').hidden = true; }
   $('btnRank').hidden = !rankOn();
   if (raffleOn()){ $('startRaffle').hidden = false; $('startRaffle').textContent = raffleNeedText(); }
+  easyIntro();
   const g = data.game;
   if (g && g.stack && g.stack.length && g.lives > 0){
     resetRun();
